@@ -1,0 +1,6 @@
+{
+  "name": "Oracle Database CRUD Manager",
+  "description": "Oracle Database 11g/12c/19c Connection Test and EMP/DEPT/BONUS CRUD Manager",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

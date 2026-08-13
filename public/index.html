@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Oracle Database CRUD Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    body {
+      font-family: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Helvetica Neue', 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-[#F8F9FA] text-[#212529] min-h-screen flex flex-col font-sans">
+
+  <!-- Header -->
+  <header class="bg-[#1E293B] text-white shadow-sm border-b border-[#0F172A]">
+    <div class="max-w-7xl mx-auto px-6 py-3.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div class="flex items-center space-x-3">
+        <div class="bg-[#C74634] text-white px-2.5 py-1 rounded font-bold text-sm tracking-wider shadow-xs">ORA</div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white">Oracle Database Manager</h1>
+          <p class="text-[11px] text-slate-300 font-mono">Oracle 11g/12c/19c Thick Mode (SID=HIMOTEST)</p>
+        </div>
+      </div>
+
+      <!-- Connection Status Badge -->
+      <div class="flex items-center space-x-4 bg-slate-900/60 px-3.5 py-1.5 rounded border border-slate-700/60">
+        <div class="text-right">
+          <div id="statusIndicator" class="flex items-center space-x-2 text-xs font-semibold text-rose-400">
+            <span class="inline-block w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+            <span id="statusText">Disconnected</span>
+          </div>
+          <div id="statusDetail" class="text-[10px] text-slate-400 hidden"></div>
+        </div>
+        <button id="btnDisconnect" onclick="handleDisconnect()" class="hidden px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-medium rounded transition-colors border border-slate-600">
+          연결 해제
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6">
+
+    <!-- 1. CONNECTION SCREEN -->
+    <div id="connectionScreen" class="max-w-xl mx-auto mt-6 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-800 text-white p-6 border-b border-slate-700">
+        <h2 class="text-xl font-bold">Oracle Database 연결</h2>
+        <p class="text-xs text-slate-300 mt-1">접속 정보를 입력하고 [연결 테스트] 또는 [Oracle 연결]을 클릭하세요.</p>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Host</label>
+          <input type="text" id="inputHost" value="61.43.149.14" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="61.43.149.14">
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Port</label>
+            <input type="number" id="inputPort" value="1521" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="1521">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">SID</label>
+            <input type="text" id="inputSid" value="HIMOTEST" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="HIMOTEST">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Username</label>
+          <input type="text" id="inputUsername" value="scott" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="scott">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Password</label>
+          <input type="password" id="inputPassword" value="" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="비밀번호 입력 (예: tiger)">
+        </div>
+
+        <div class="pt-2 flex gap-3">
+          <button onclick="handleTestConnection()" class="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm transition border border-slate-300">
+            연결 테스트
+          </button>
+          <button onclick="handleConnect()" class="flex-1 py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-sm shadow-md transition">
+            Oracle 연결
+          </button>
+        </div>
+
+        <!-- Connection Test / Error Message Panel -->
+        <div id="testResultBox" class="hidden mt-4 p-4 rounded-xl text-sm whitespace-pre-wrap font-mono leading-relaxed border"></div>
+      </div>
+    </div>
+
+    <!-- 2. CRUD DASHBOARD SCREEN -->
+    <div id="crudScreen" class="hidden space-y-6">
+
+      <!-- Navigation Tabs -->
+      <div class="flex border-b border-slate-200 space-x-2">
+        <button id="tabEmp" onclick="switchTab('EMP')" class="px-5 py-2.5 font-bold text-sm border-b-2 border-blue-600 text-blue-600 transition">
+          EMP (사원 관리)
+        </button>
+        <button id="tabDept" onclick="switchTab('DEPT')" class="px-5 py-2.5 font-bold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
+          DEPT (부서 관리)
+        </button>
+        <button id="tabBonus" onclick="switchTab('BONUS')" class="px-5 py-2.5 font-bold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
+          BONUS (보너스 내역)
+        </button>
+      </div>
+
+      <!-- Action & Search Bar -->
+      <div class="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div class="flex items-center gap-2">
+          <input type="text" id="searchInput" onkeyup="if(event.key==='Enter') loadData()" placeholder="검색어 입력..." class="px-3 py-1.5 border border-slate-300 rounded-lg text-sm w-64 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <button onclick="loadData()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium rounded-lg">
+            검색
+          </button>
+          <button onclick="document.getElementById('searchInput').value=''; loadData();" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-medium rounded-lg">
+            초기화
+          </button>
+        </div>
+        <button onclick="openModalForCreate()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-lg shadow-sm flex items-center justify-center gap-1.5">
+          <span>+</span> <span id="btnCreateText">신규 사원 등록</span>
+        </button>
+      </div>
+
+      <!-- Data Table Area -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm border-collapse">
+            <thead id="tableHead" class="bg-slate-100 text-slate-700 border-b border-slate-200 font-semibold uppercase text-xs">
+              <!-- Dynamically generated -->
+            </thead>
+            <tbody id="tableBody" class="divide-y divide-slate-200">
+              <!-- Dynamically generated -->
+            </tbody>
+          </table>
+        </div>
+        <div id="tableEmptyNotice" class="hidden p-8 text-center text-slate-400 text-sm">
+          조회된 데이터가 없습니다.
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- CRUD Modal -->
+  <div id="crudModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden">
+      <div class="bg-slate-800 text-white p-4 flex justify-between items-center">
+        <h3 id="modalTitle" class="font-bold text-base">데이터 항목 추가/수정</h3>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-white font-bold text-xl px-2">&times;</button>
+      </div>
+      <form id="modalForm" onsubmit="handleFormSubmit(event)" class="p-6 space-y-4">
+        <div id="modalFormFields" class="space-y-3">
+          <!-- Dynamic form fields -->
+        </div>
+        <div id="modalError" class="hidden text-xs text-rose-600 bg-rose-50 p-2.5 rounded-lg border border-rose-200"></div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg text-sm">
+            취소
+          </button>
+          <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg text-sm">
+            저장
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let currentTab = 'EMP';
+    let isConnected = false;
+    let editingRowData = null;
+
+    // Check status on load
+    window.addEventListener('DOMContentLoaded', checkConnectionStatus);
+
+    async function checkConnectionStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        if (data.connected && data.info) {
+          setConnectedState(data.info);
+        } else {
+          setDisconnectedState();
+        }
+      } catch (err) {
+        setDisconnectedState();
+      }
+    }
+
+    function setConnectedState(info) {
+      isConnected = true;
+      document.getElementById('statusIndicator').className = "flex items-center space-x-2 text-sm font-semibold text-emerald-400";
+      document.getElementById('statusIndicator').innerHTML = `
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+        <span>Connected</span>
+      `;
+      document.getElementById('statusText').innerText = "Connected";
+      document.getElementById('statusDetail').className = "text-xs text-slate-400 mt-0.5 block font-mono";
+      document.getElementById('statusDetail').innerText = `${info.instance || 'HIMOTEST'} / ${info.user || 'SCOTT'}`;
+      document.getElementById('btnDisconnect').classList.remove('hidden');
+
+      document.getElementById('connectionScreen').classList.add('hidden');
+      document.getElementById('crudScreen').classList.remove('hidden');
+
+      loadData();
+    }
+
+    function setDisconnectedState() {
+      isConnected = false;
+      document.getElementById('statusIndicator').className = "flex items-center space-x-2 text-sm font-semibold text-rose-400";
+      document.getElementById('statusIndicator').innerHTML = `
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+        <span>Disconnected</span>
+      `;
+      document.getElementById('statusDetail').className = "hidden";
+      document.getElementById('btnDisconnect').classList.add('hidden');
+
+      document.getElementById('connectionScreen').classList.remove('hidden');
+      document.getElementById('crudScreen').classList.add('hidden');
+    }
+
+    // Connection Test Handler
+    async function handleTestConnection() {
+      const box = document.getElementById('testResultBox');
+      box.className = "mt-4 p-4 rounded-xl text-sm whitespace-pre-wrap font-mono leading-relaxed border bg-slate-100 text-slate-700 border-slate-300 block";
+      box.innerText = "Oracle 연결 확인 중...";
+
+      const body = {
+        host: document.getElementById('inputHost').value.trim(),
+        port: Number(document.getElementById('inputPort').value),
+        sid: document.getElementById('inputSid').value.trim(),
+        username: document.getElementById('inputUsername').value.trim(),
+        password: document.getElementById('inputPassword').value
+      };
+
+      try {
+        const res = await fetch('/api/connect/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+
+        if (data.success && data.info) {
+          box.className = "mt-4 p-4 rounded-xl text-sm whitespace-pre-wrap font-mono leading-relaxed border bg-emerald-50 text-emerald-800 border-emerald-300 block";
+          box.innerText = `Oracle 연결 성공\n\nHost          : ${data.info.host}\nPort          : ${data.info.port}\nSID           : ${data.info.sid}\nInstance      : ${data.info.instance}\nUser          : ${data.info.user}\nService       : ${data.info.service}\nConnection    : Connected`;
+        } else {
+          box.className = "mt-4 p-4 rounded-xl text-sm whitespace-pre-wrap font-mono leading-relaxed border bg-rose-50 text-rose-800 border-rose-300 block";
+          box.innerText = data.error || "연결 테스트에 실패하였습니다.";
+        }
+      } catch (err) {
+        box.className = "mt-4 p-4 rounded-xl text-sm whitespace-pre-wrap font-mono leading-relaxed border bg-rose-50 text-rose-800 border-rose-300 block";
+        box.innerText = "서버 통신 중 오류가 발생하였습니다.";
+      }
+    }
+
+    // Connect Handler
+    async function handleConnect() {
+      const box = document.getElementById('testResultBox');
+      box.className = "mt-4 p-4 rounded-xl text-sm whitespace-pre-wrap font-mono leading-relaxed border bg-blue-50 text-blue-800 border-blue-300 block";
+      box.innerText = "Oracle Database 접속 시도 중...";
+
+      const body = {
+        host: document.getElementById('inputHost').value.trim(),
+        port: Number(document.getElementById('inputPort').value),
+        sid: document.getElementById('inputSid').value.trim(),
+        username: document.getElementById('inputUsername').value.trim(),
+        password: document.getElementById('inputPassword').value
+      };
+
+      try {
+        const res = await fetch('/api/connect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+
+        if (data.success && data.info) {
+          box.classList.add('hidden');
+          setConnectedState(data.info);
+        } else {
+          box.className = "mt-4 p-4 rounded-xl text-sm whitespace-pre-wrap font-mono leading-relaxed border bg-rose-50 text-rose-800 border-rose-300 block";
+          box.innerText = data.error || "연결에 실패하였습니다.";
+        }
+      } catch (err) {
+        box.className = "mt-4 p-4 rounded-xl text-sm whitespace-pre-wrap font-mono leading-relaxed border bg-rose-50 text-rose-800 border-rose-300 block";
+        box.innerText = "서버 통신 오류가 발생했습니다.";
+      }
+    }
+
+    // Disconnect Handler
+    async function handleDisconnect() {
+      try {
+        await fetch('/api/disconnect', { method: 'POST' });
+      } catch (e) {}
+      setDisconnectedState();
+      document.getElementById('testResultBox').classList.add('hidden');
+    }
+
+    // Switch CRUD tab
+    function switchTab(tabName) {
+      currentTab = tabName;
+
+      ['EMP', 'DEPT', 'BONUS'].forEach(t => {
+        const btn = document.getElementById('tab' + t.charAt(0) + t.slice(1).toLowerCase());
+        if (t === tabName) {
+          btn.className = "px-5 py-2.5 font-bold text-sm border-b-2 border-blue-600 text-blue-600 transition";
+        } else {
+          btn.className = "px-5 py-2.5 font-bold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition";
+        }
+      });
+
+      const labelMap = { EMP: '사원', DEPT: '부서', BONUS: '보너스' };
+      document.getElementById('btnCreateText').innerText = `신규 ${labelMap[tabName]} 등록`;
+      document.getElementById('searchInput').value = '';
+
+      loadData();
+    }
+
+    // Load Data
+    async function loadData() {
+      if (!isConnected) return;
+
+      const searchVal = encodeURIComponent(document.getElementById('searchInput').value.trim());
+      const endpoint = `/api/${currentTab.toLowerCase()}?search=${searchVal}`;
+
+      try {
+        const res = await fetch(endpoint);
+        const json = await res.json();
+
+        if (!json.success) {
+          if (res.status === 401) {
+            alert(json.error || "Oracle DB 연결이 필요합니다.");
+            setDisconnectedState();
+            return;
+          }
+          alert("데이터 조회 실패: " + json.error);
+          return;
+        }
+
+        renderTable(json.data || []);
+      } catch (err) {
+        alert("데이터 요청 중 오류가 발생했습니다.");
+      }
+    }
+
+    function renderTable(data) {
+      const thead = document.getElementById('tableHead');
+      const tbody = document.getElementById('tableBody');
+      const emptyNotice = document.getElementById('tableEmptyNotice');
+
+      tbody.innerHTML = '';
+
+      if (currentTab === 'EMP') {
+        thead.innerHTML = `
+          <tr>
+            <th class="px-4 py-3">EMPNO</th>
+            <th class="px-4 py-3">ENAME</th>
+            <th class="px-4 py-3">JOB</th>
+            <th class="px-4 py-3">MGR</th>
+            <th class="px-4 py-3">HIREDATE</th>
+            <th class="px-4 py-3 text-right">SAL</th>
+            <th class="px-4 py-3 text-right">COMM</th>
+            <th class="px-4 py-3">DEPTNO</th>
+            <th class="px-4 py-3 text-center">관리</th>
+          </tr>
+        `;
+
+        if (data.length === 0) {
+          emptyNotice.classList.remove('hidden');
+          return;
+        }
+        emptyNotice.classList.add('hidden');
+
+        data.forEach(item => {
+          const tr = document.createElement('tr');
+          tr.className = "hover:bg-slate-50 transition";
+          tr.innerHTML = `
+            <td class="px-4 py-3 font-mono font-bold text-slate-900">${item.EMPNO}</td>
+            <td class="px-4 py-3 font-semibold">${item.ENAME || '-'}</td>
+            <td class="px-4 py-3 text-slate-600">${item.JOB || '-'}</td>
+            <td class="px-4 py-3 text-slate-500 font-mono">${item.MGR || '-'}</td>
+            <td class="px-4 py-3 text-slate-600 font-mono">${item.HIREDATE || '-'}</td>
+            <td class="px-4 py-3 text-right font-mono font-medium">${item.SAL !== null && item.SAL !== undefined ? Number(item.SAL).toLocaleString() : '-'}</td>
+            <td class="px-4 py-3 text-right font-mono text-slate-500">${item.COMM !== null && item.COMM !== undefined ? Number(item.COMM).toLocaleString() : '-'}</td>
+            <td class="px-4 py-3 font-mono font-semibold text-blue-600">${item.DEPTNO || '-'}</td>
+            <td class="px-4 py-3 text-center">
+              <button onclick='openModalForEdit(${JSON.stringify(item)})' class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded mr-1">수정</button>
+              <button onclick="deleteRow(${item.EMPNO})" class="px-2.5 py-1 text-xs bg-rose-100 hover:bg-rose-200 text-rose-700 font-semibold rounded">삭제</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+      } else if (currentTab === 'DEPT') {
+        thead.innerHTML = `
+          <tr>
+            <th class="px-4 py-3">DEPTNO</th>
+            <th class="px-4 py-3">DNAME</th>
+            <th class="px-4 py-3">LOC</th>
+            <th class="px-4 py-3 text-center">관리</th>
+          </tr>
+        `;
+
+        if (data.length === 0) {
+          emptyNotice.classList.remove('hidden');
+          return;
+        }
+        emptyNotice.classList.add('hidden');
+
+        data.forEach(item => {
+          const tr = document.createElement('tr');
+          tr.className = "hover:bg-slate-50 transition";
+          tr.innerHTML = `
+            <td class="px-4 py-3 font-mono font-bold text-slate-900">${item.DEPTNO}</td>
+            <td class="px-4 py-3 font-semibold text-blue-700">${item.DNAME || '-'}</td>
+            <td class="px-4 py-3 text-slate-600">${item.LOC || '-'}</td>
+            <td class="px-4 py-3 text-center">
+              <button onclick='openModalForEdit(${JSON.stringify(item)})' class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded mr-1">수정</button>
+              <button onclick="deleteRow(${item.DEPTNO})" class="px-2.5 py-1 text-xs bg-rose-100 hover:bg-rose-200 text-rose-700 font-semibold rounded">삭제</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+      } else if (currentTab === 'BONUS') {
+        // BONUS schema: ENAME, JOB, SAL, COMM. Note: _ROWID is internal only and NOT rendered in table headers/columns!
+        thead.innerHTML = `
+          <tr>
+            <th class="px-4 py-3">ENAME</th>
+            <th class="px-4 py-3">JOB</th>
+            <th class="px-4 py-3 text-right">SAL</th>
+            <th class="px-4 py-3 text-right">COMM</th>
+            <th class="px-4 py-3 text-center">관리</th>
+          </tr>
+        `;
+
+        if (data.length === 0) {
+          emptyNotice.classList.remove('hidden');
+          return;
+        }
+        emptyNotice.classList.add('hidden');
+
+        data.forEach(item => {
+          const tr = document.createElement('tr');
+          tr.className = "hover:bg-slate-50 transition";
+          tr.innerHTML = `
+            <td class="px-4 py-3 font-semibold text-slate-900">${item.ENAME || '-'}</td>
+            <td class="px-4 py-3 text-slate-600">${item.JOB || '-'}</td>
+            <td class="px-4 py-3 text-right font-mono font-medium">${item.SAL !== null && item.SAL !== undefined ? Number(item.SAL).toLocaleString() : '-'}</td>
+            <td class="px-4 py-3 text-right font-mono text-emerald-600 font-semibold">${item.COMM !== null && item.COMM !== undefined ? Number(item.COMM).toLocaleString() : '-'}</td>
+            <td class="px-4 py-3 text-center">
+              <button onclick='openModalForEdit(${JSON.stringify(item)})' class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded mr-1">수정</button>
+              <button onclick='deleteBonusRow("${item._ROWID}")' class="px-2.5 py-1 text-xs bg-rose-100 hover:bg-rose-200 text-rose-700 font-semibold rounded">삭제</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+    }
+
+    // Form Modal Functions
+    function openModalForCreate() {
+      editingRowData = null;
+      document.getElementById('modalTitle').innerText = `${currentTab} 데이터 신규 등록`;
+      document.getElementById('modalError').classList.add('hidden');
+
+      renderFormFields(null);
+      document.getElementById('crudModal').classList.remove('hidden');
+    }
+
+    function openModalForEdit(row) {
+      editingRowData = row;
+      document.getElementById('modalTitle').innerText = `${currentTab} 데이터 수정`;
+      document.getElementById('modalError').classList.add('hidden');
+
+      renderFormFields(row);
+      document.getElementById('crudModal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('crudModal').classList.add('hidden');
+    }
+
+    function renderFormFields(data) {
+      const fieldsContainer = document.getElementById('modalFormFields');
+      fieldsContainer.innerHTML = '';
+
+      if (currentTab === 'EMP') {
+        const isEdit = !!data;
+        fieldsContainer.innerHTML = `
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">EMPNO (사원번호) *</label>
+            <input type="number" id="f_empno" value="${data ? data.EMPNO : ''}" ${isEdit ? 'readonly class="w-full px-3 py-2 border border-slate-200 bg-slate-100 rounded-lg text-sm font-mono font-bold text-slate-500"' : 'class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-blue-500"'} required>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">ENAME (성명)</label>
+            <input type="text" id="f_ename" value="${data && data.ENAME ? data.ENAME : ''}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">JOB (직무)</label>
+            <input type="text" id="f_job" value="${data && data.JOB ? data.JOB : ''}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">MGR (상사 사번)</label>
+              <input type="number" id="f_mgr" value="${data && data.MGR ? data.MGR : ''}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">HIREDATE (입사일)</label>
+              <input type="date" id="f_hiredate" value="${data && data.HIREDATE ? data.HIREDATE : ''}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">SAL (급여)</label>
+              <input type="number" id="f_sal" value="${data && data.SAL !== null && data.SAL !== undefined ? data.SAL : ''}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">COMM (커미션)</label>
+              <input type="number" id="f_comm" value="${data && data.COMM !== null && data.COMM !== undefined ? data.COMM : ''}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono">
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">DEPTNO (부서번호)</label>
+            <input type="number" id="f_deptno" value="${data && data.DEPTNO ? data.DEPTNO : ''}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono">
+          </div>
+        `;
+      } else if (currentTab === 'DEPT') {
+        const isEdit = !!data;
+        fieldsContainer.innerHTML = `
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">DEPTNO (부서번호) *</label>
+            <input type="number" id="f_deptno" value="${data ? data.DEPTNO : ''}" ${isEdit ? 'readonly class="w-full px-3 py-2 border border-slate-200 bg-slate-100 rounded-lg text-sm font-mono font-bold text-slate-500"' : 'class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-blue-500"'} required>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">DNAME (부서명)</label>
+            <input type="text" id="f_dname" value="${data && data.DNAME ? data.DNAME : ''}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">LOC (위치)</label>
+            <input type="text" id="f_loc" value="${data && data.LOC ? data.LOC : ''}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+        `;
+      } else if (currentTab === 'BONUS') {
+        fieldsContainer.innerHTML = `
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">ENAME (성명)</label>
+            <input type="text" id="f_ename" value="${data && data.ENAME ? data.ENAME : ''}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">JOB (직무)</label>
+            <input type="text" id="f_job" value="${data && data.JOB ? data.JOB : ''}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">SAL (급여)</label>
+              <input type="number" id="f_sal" value="${data && data.SAL !== null && data.SAL !== undefined ? data.SAL : ''}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">COMM (보너스/커미션)</label>
+              <input type="number" id="f_comm" value="${data && data.COMM !== null && data.COMM !== undefined ? data.COMM : ''}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono">
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    async function handleFormSubmit(e) {
+      e.preventDefault();
+      const errBox = document.getElementById('modalError');
+      errBox.classList.add('hidden');
+
+      let url = `/api/${currentTab.toLowerCase()}`;
+      let method = editingRowData ? 'PUT' : 'POST';
+      let payload = {};
+
+      if (currentTab === 'EMP') {
+        if (editingRowData) {
+          url += `/${editingRowData.EMPNO}`;
+        }
+        payload = {
+          empno: document.getElementById('f_empno').value,
+          ename: document.getElementById('f_ename').value,
+          job: document.getElementById('f_job').value,
+          mgr: document.getElementById('f_mgr').value,
+          hiredate: document.getElementById('f_hiredate').value,
+          sal: document.getElementById('f_sal').value,
+          comm: document.getElementById('f_comm').value,
+          deptno: document.getElementById('f_deptno').value
+        };
+      } else if (currentTab === 'DEPT') {
+        if (editingRowData) {
+          url += `/${editingRowData.DEPTNO}`;
+        }
+        payload = {
+          deptno: document.getElementById('f_deptno').value,
+          dname: document.getElementById('f_dname').value,
+          loc: document.getElementById('f_loc').value
+        };
+      } else if (currentTab === 'BONUS') {
+        payload = {
+          ename: document.getElementById('f_ename').value,
+          job: document.getElementById('f_job').value,
+          sal: document.getElementById('f_sal').value,
+          comm: document.getElementById('f_comm').value
+        };
+        if (editingRowData) {
+          payload._ROWID = editingRowData._ROWID;
+        }
+      }
+
+      try {
+        const res = await fetch(url, {
+          method: method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+
+        if (json.success) {
+          closeModal();
+          loadData();
+        } else {
+          errBox.innerText = json.error || '저장 중 오류가 발생하였습니다.';
+          errBox.classList.remove('hidden');
+        }
+      } catch (err) {
+        errBox.innerText = '서버 통신 오류가 발생했습니다.';
+        errBox.classList.remove('hidden');
+      }
+    }
+
+    async function deleteRow(id) {
+      if (!confirm(`해당 항목(${id})을 정말로 삭제하시겠습니까?`)) return;
+
+      try {
+        const res = await fetch(`/api/${currentTab.toLowerCase()}/${id}`, {
+          method: 'DELETE'
+        });
+        const json = await res.json();
+
+        if (json.success) {
+          loadData();
+        } else {
+          alert('삭제 실패: ' + json.error);
+        }
+      } catch (err) {
+        alert('삭제 처리 중 오류가 발생했습니다.');
+      }
+    }
+
+    async function deleteBonusRow(rowid) {
+      if (!confirm('이 보너스 항목을 삭제하시겠습니까?')) return;
+
+      try {
+        const res = await fetch('/api/bonus', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ _ROWID: rowid })
+        });
+        const json = await res.json();
+
+        if (json.success) {
+          loadData();
+        } else {
+          alert('삭제 실패: ' + json.error);
+        }
+      } catch (err) {
+        alert('삭제 처리 중 오류가 발생했습니다.');
+      }
+    }
+  </script>
+</body>
+</html>
